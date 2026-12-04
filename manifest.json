@@ -1,0 +1,19 @@
+{
+  "name": "Torre de Control CCU — Choferes",
+  "short_name": "CCU Ruta GPS",
+  "description": "Telemetría en tiempo real, alertas viales de tu ruta y feedback directo a Torre de Control CCU.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0f1d",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
