@@ -1,0 +1,28 @@
+{
+  "version": "1.2.0",
+  "build": 120,
+  "date": "04-12-2026",
+  "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "04-12-2026",
+      "title": "Alertas de Proximidad, Voz, Hitos y Auto-Actualización",
+      "changes": [
+        "🚨 Alerta urgente por proximidad (< 25 km) con botón de lectura por voz.",
+        "🏭📦🛣️🏁 4 botones de hitos operacionales (Planta, Carga, Ruta, Destino).",
+        "📶 Cola offline automática para túneles y zonas sin señal.",
+        "🔄 Auto-actualización en 5 segundos + historial de novedades al abrir."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "04-12-2026",
+      "title": "Lanzamiento Inicial CCU Ruta GPS",
+      "changes": [
+        "🔓 Ingreso con Usuario y PIN asignados desde Torre de Control.",
+        "📡 Transmisión GPS en tiempo real e ícono personalizado.",
+        "💬 Envío rápido de feedback desde carretera."
+      ]
+    }
+  ]
+}
