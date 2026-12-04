@@ -17,12 +17,41 @@
     <div class="flex items-center gap-2.5">
       <span id="hdr-dot" class="w-3 h-3 rounded-full bg-gray-500"></span>
       <div>
-        <h1 class="text-sm font-extrabold text-emerald-400 tracking-wide">TORRE DE CONTROL CCU · MÓVIL</h1>
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-sm font-extrabold text-emerald-400 tracking-wide">TORRE DE CONTROL CCU</h1>
+          <button onclick="openChangelogModal()" id="app-version-badge" class="bg-indigo-950 border border-indigo-500/50 text-indigo-200 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded">v1.2.0</button>
+        </div>
         <p id="hdr-sub" class="text-[10px] text-gray-400 font-mono">Sin sesión iniciada</p>
       </div>
     </div>
     <button id="btn-logout" onclick="logoutDriver()" class="hidden text-[11px] bg-red-950/60 border border-red-500/40 text-red-200 px-2.5 py-1 rounded-lg font-mono">Salir</button>
   </header>
+
+  <!-- BANNER DE AUTO-ACTUALIZACIÓN EN 5 SEGUNDOS -->
+  <div id="update-countdown-banner" class="hidden bg-indigo-950 border-b-2 border-indigo-400 px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-mono shadow-xl">
+    <div class="text-indigo-100">
+      <strong class="text-amber-300">🚀 Nueva actualización (<span id="upd-new-ver">--</span>)</strong><br/>
+      <span class="text-[11px]">Actualizando automáticamente en <b id="upd-countdown" class="text-white text-sm">5</b>s...</span>
+    </div>
+    <button onclick="applyAppUpdateNow()" class="bg-emerald-500 text-black font-extrabold px-3 py-1.5 rounded-lg text-[11px] shrink-0">Actualizar ya</button>
+  </div>
+
+  <!-- MODAL HISTORIAL DE ACTUALIZACIONES / NOVEDADES -->
+  <div id="changelog-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#111827] border border-indigo-500/60 rounded-2xl max-w-md w-full max-h-[82vh] flex flex-col overflow-hidden shadow-2xl font-mono text-xs">
+      <div class="p-4 bg-gray-950 border-b border-gray-800 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] text-emerald-400 font-bold uppercase">✨ Qué hay de nuevo</div>
+          <h3 class="text-sm font-extrabold text-white">Historial de Actualizaciones</h3>
+        </div>
+        <button onclick="closeChangelogModal()" class="bg-gray-800 text-gray-200 px-2.5 py-1 rounded-lg font-bold">✕</button>
+      </div>
+      <div id="changelog-modal-body" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <div class="p-3 bg-gray-950 border-t border-gray-800">
+        <button onclick="closeChangelogModal()" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl">Entendido</button>
+      </div>
+    </div>
+  </div>
 
   <!-- PANTALLA 1: LOGIN DEL CONDUCTOR -->
   <main id="screen-login" class="flex-1 p-5 flex flex-col justify-center max-w-md mx-auto w-full space-y-4">
@@ -57,6 +86,15 @@
   <!-- PANTALLA 2: PANEL ACTIVO DEL CONDUCTOR -->
   <main id="screen-app" class="hidden flex-1 p-4 space-y-4 max-w-md mx-auto w-full pb-10">
 
+    <!-- BANNER DE ALERTA URGENTE POR PROXIMIDAD (< 25 KM) -->
+    <div id="proximity-alert-banner" class="hidden bg-red-950/90 border-2 border-red-500 rounded-2xl p-3.5 shadow-2xl space-y-2 animate-pulse">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold text-red-200 font-mono">🚨 ALERTA CERCANA EN TU RUTA</span>
+        <button onclick="speakProximityAlert()" class="bg-red-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg">🔊 Escuchar</button>
+      </div>
+      <div id="proximity-alert-text" class="text-xs text-white font-bold"></div>
+    </div>
+
     <!-- TARJETA PATENTE Y GPS EN VIVO -->
     <section class="bg-[#111827] border border-gray-800 rounded-2xl p-4 space-y-3 shadow-xl">
       <div class="flex items-center justify-between">
@@ -78,6 +116,20 @@
         <div><span class="text-[9px] text-gray-400 block">Velocidad</span><strong id="gps-speed" class="text-white">0 km/h</strong></div>
         <div><span class="text-[9px] text-gray-400 block">Precisión</span><strong id="gps-acc" class="text-cyan-300">-- m</strong></div>
         <div><span class="text-[9px] text-gray-400 block">Últ. Envío</span><strong id="gps-sent" class="text-emerald-400">--:--</strong></div>
+      </div>
+
+      <!-- HITOS OPERACIONALES DEL VIAJE (1 TOQUE) -->
+      <div class="pt-1 space-y-1.5">
+        <div class="flex justify-between text-[10px] font-mono text-gray-400">
+          <span>Hito Actual:</span>
+          <strong id="current-hito-lbl" class="text-indigo-300">🛣️ En Ruta</strong>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 text-[10px] font-bold">
+          <button onclick="setDriverMilestone('🏭 En Planta')" class="bg-gray-900 border border-gray-700 hover:border-indigo-400 py-2 rounded-xl">🏭 Planta</button>
+          <button onclick="setDriverMilestone('📦 Cargando')" class="bg-gray-900 border border-gray-700 hover:border-amber-400 py-2 rounded-xl">📦 Carga</button>
+          <button onclick="setDriverMilestone('🛣️ En Ruta')" class="bg-gray-900 border border-gray-700 hover:border-emerald-400 py-2 rounded-xl">🛣️ Ruta</button>
+          <button onclick="setDriverMilestone('🏁 En Destino')" class="bg-gray-900 border border-gray-700 hover:border-cyan-400 py-2 rounded-xl">🏁 Destino</button>
+        </div>
       </div>
     </section>
 
@@ -111,12 +163,152 @@
   </main>
 
   <script>
+    var APP_LOCAL_VERSION = '1.2.0';
     var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxiuSx1S2KrlVZ6XtKWPc8HR2VeF1GjBwOYCIPXNn-TZuNsKTPlnoyU1-HwpdKz2zVbzA/exec';
+    var updatePendingVersion = null;
+    var updateCountdownTimer = null;
+    var cachedChangelogList = [];
+
+    async function checkForAppUpdate() {
+      try {
+        var res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        var data = await res.json();
+        cachedChangelogList = data.changelog || [];
+        localStorage.setItem('CCU_PWA_CHANGELOG', JSON.stringify(cachedChangelogList));
+
+        if (data.version && data.version !== APP_LOCAL_VERSION && !updateCountdownTimer) {
+          updatePendingVersion = data.version;
+          document.getElementById('upd-new-ver').innerText = 'v' + data.version;
+          document.getElementById('update-countdown-banner').classList.remove('hidden');
+          var sec = 5;
+          document.getElementById('upd-countdown').innerText = sec;
+          updateCountdownTimer = setInterval(function() {
+            sec--;
+            document.getElementById('upd-countdown').innerText = Math.max(0, sec);
+            if (sec <= 0) {
+              clearInterval(updateCountdownTimer);
+              applyAppUpdateNow();
+            }
+          }, 1000);
+        }
+      } catch (e) {}
+    }
+
+    async function applyAppUpdateNow() {
+      if (updateCountdownTimer) clearInterval(updateCountdownTimer);
+      try {
+        localStorage.setItem('CCU_PWA_SHOW_WHATS_NEW', updatePendingVersion || APP_LOCAL_VERSION);
+        if ('caches' in window) {
+          var keys = await caches.keys();
+          await Promise.all(keys.map(function(k) { return caches.delete(k); }));
+        }
+        if ('serviceWorker' in navigator) {
+          var regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(function(r) { return r.update(); }));
+        }
+      } catch (e) {}
+      window.location.reload(true);
+    }
+
+    function openChangelogModal() {
+      var body = document.getElementById('changelog-modal-body');
+      var list = cachedChangelogList.length ? cachedChangelogList : JSON.parse(localStorage.getItem('CCU_PWA_CHANGELOG') || '[]');
+      if (!list.length) {
+        list = [{ version: APP_LOCAL_VERSION, date: '04-12-2026', title: 'Versión actual', changes: ['App lista para operar en ruta.'] }];
+      }
+      body.innerHTML = list.map(function(item, idx) {
+        return '<div class="border ' + (idx === 0 ? 'border-emerald-500/50 bg-emerald-950/20' : 'border-gray-800 bg-gray-900/80') + ' rounded-xl p-3 space-y-1.5">' +
+          '<div class="flex justify-between items-center">' +
+            '<span class="font-extrabold ' + (idx === 0 ? 'text-emerald-300' : 'text-cyan-300') + '">v' + item.version + (idx === 0 ? ' (Actual)' : '') + '</span>' +
+            '<span class="text-[10px] text-gray-400">' + (item.date || '') + '</span>' +
+          '</div>' +
+          '<div class="font-bold text-white">' + (item.title || '') + '</div>' +
+          '<ul class="space-y-1 text-[11px] text-gray-300 list-disc pl-4">' +
+            (item.changes || []).map(function(c) { return '<li>' + c + '</li>'; }).join('') +
+          '</ul>' +
+        '</div>';
+      }).join('');
+      document.getElementById('changelog-modal').classList.remove('hidden');
+    }
+
+    function closeChangelogModal() {
+      document.getElementById('changelog-modal').classList.add('hidden');
+      localStorage.removeItem('CCU_PWA_SHOW_WHATS_NEW');
+      localStorage.setItem('CCU_PWA_LAST_SEEN_VER', APP_LOCAL_VERSION);
+    }
     var driverSession = null;
     var gpsWatchId = null;
     var lastSentTs = 0;
     var lastCoords = { lat: null, lng: null };
     var alertsTimer = null;
+    var latestRouteAlerts = [];
+    var currentHitoText = '🛣️ En Ruta';
+    var lastProximityMsg = '';
+
+    function calcDistKm(lat1, lon1, lat2, lon2) {
+      var R = 6371, toR = Math.PI / 180;
+      var dLat = (lat2 - lat1) * toR, dLon = (lon2 - lon1) * toR;
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * toR) * Math.cos(lat2 * toR) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+
+    function evaluateProximityAlerts() {
+      var banner = document.getElementById('proximity-alert-banner');
+      var txtEl = document.getElementById('proximity-alert-text');
+      if (!banner || !txtEl || !lastCoords.lat || !latestRouteAlerts.length) {
+        if (banner) banner.classList.add('hidden');
+        return;
+      }
+      var nearest = null, minDist = 9999;
+      latestRouteAlerts.forEach(function(a) {
+        var al = parseFloat(a.lat), ag = parseFloat(a.lng);
+        if (isNaN(al) || isNaN(ag)) return;
+        var d = calcDistKm(lastCoords.lat, lastCoords.lng, al, ag);
+        if (d <= 25 && d < minDist) { minDist = d; nearest = a; }
+      });
+      if (nearest) {
+        lastProximityMsg = (nearest.categoryLabel || 'Alerta') + ' a ' + minDist.toFixed(1) + ' km en ' + (nearest.via || driverSession.ruta) + ': ' + (nearest.rawDesc || nearest.desc || '');
+        txtEl.innerText = lastProximityMsg;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function speakProximityAlert() {
+      if (!lastProximityMsg || !('speechSynthesis' in window)) return;
+      try {
+        var u = new SpeechSynthesisUtterance('Atención conductor. ' + lastProximityMsg);
+        u.lang = 'es-CL';
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    async function setDriverMilestone(hito) {
+      currentHitoText = hito;
+      document.getElementById('current-hito-lbl').innerText = hito;
+      if (!driverSession) return;
+      try {
+        await callApi('milestone', {
+          username: driverSession.username,
+          nombre: driverSession.nombre,
+          patente: driverSession.patente,
+          ruta: driverSession.ruta,
+          hito: hito
+        });
+      } catch (e) {}
+    }
+
+    function flushOfflineFeedbackQueue() {
+      try {
+        var q = JSON.parse(localStorage.getItem('CCU_OFFLINE_FB_QUEUE') || '[]');
+        if (!q.length) return;
+        localStorage.removeItem('CCU_OFFLINE_FB_QUEUE');
+        q.forEach(function(item) { callApi('feedback', item).catch(function() {}); });
+      } catch (e) {}
+    }
+    window.addEventListener('online', flushOfflineFeedbackQueue);
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(function() {});
@@ -235,6 +427,7 @@
           nombre: driverSession.nombre,
           patente: driverSession.patente,
           ruta: driverSession.ruta,
+          hito: currentHitoText,
           lat: c.latitude,
           lng: c.longitude,
           speed: c.speed || 0,
@@ -242,6 +435,8 @@
           accuracy: c.accuracy || 0
         }).then(function(r) {
           if (r && r.ok) document.getElementById('gps-sent').innerText = r.savedAt;
+          evaluateProximityAlerts();
+          flushOfflineFeedbackQueue();
         }).catch(function() {});
       }, function(err) {
         alert('Error GPS: ' + err.message);
@@ -254,6 +449,8 @@
       try {
         var r = await callApi('feed', { ruta: driverSession.ruta });
         var alerts = (r && r.alerts) ? r.alerts : [];
+        latestRouteAlerts = alerts;
+        evaluateProximityAlerts();
         if (alerts.length === 0) {
           listEl.innerHTML = '<div class="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 text-emerald-300 text-center">🟢 ' + driverSession.ruta + ' sin incidentes activos (' + (r.serverTime || '') + ').</div>';
           return;
@@ -274,22 +471,27 @@
     async function sendQuickFeedback(tipo, msg) {
       if (!driverSession) return;
       var st = document.getElementById('fb-status');
+      var payload = {
+        username: driverSession.username,
+        nombre: driverSession.nombre,
+        patente: driverSession.patente,
+        ruta: driverSession.ruta,
+        tipo: tipo,
+        mensaje: msg,
+        lat: lastCoords.lat || '',
+        lng: lastCoords.lng || ''
+      };
       try {
-        await callApi('feedback', {
-          username: driverSession.username,
-          nombre: driverSession.nombre,
-          patente: driverSession.patente,
-          ruta: driverSession.ruta,
-          tipo: tipo,
-          mensaje: msg,
-          lat: lastCoords.lat || '',
-          lng: lastCoords.lng || ''
-        });
+        await callApi('feedback', payload);
         st.innerText = '✅ Enviado a Torre de Control (' + tipo + ')';
         st.classList.remove('hidden');
         setTimeout(function() { st.classList.add('hidden'); }, 3500);
       } catch (e) {
-        alert('Error enviando feedback.');
+        var q = JSON.parse(localStorage.getItem('CCU_OFFLINE_FB_QUEUE') || '[]');
+        q.push(payload);
+        localStorage.setItem('CCU_OFFLINE_FB_QUEUE', JSON.stringify(q));
+        st.innerText = '📶 Sin señal: guardado en cola offline para enviar automático.';
+        st.classList.remove('hidden');
       }
     }
 
@@ -303,6 +505,16 @@
 
     window.onload = function() {
       document.getElementById('cfg-api-url').value = getApiUrl();
+      document.getElementById('app-version-badge').innerText = 'v' + APP_LOCAL_VERSION;
+      checkForAppUpdate();
+      setInterval(checkForAppUpdate, 180000);
+      var showWhatsNewVer = localStorage.getItem('CCU_PWA_SHOW_WHATS_NEW');
+      var lastSeenVer = localStorage.getItem('CCU_PWA_LAST_SEEN_VER');
+      if (showWhatsNewVer || (lastSeenVer && lastSeenVer !== APP_LOCAL_VERSION)) {
+        setTimeout(openChangelogModal, 500);
+      } else if (!lastSeenVer) {
+        localStorage.setItem('CCU_PWA_LAST_SEEN_VER', APP_LOCAL_VERSION);
+      }
       try {
         var saved = JSON.parse(localStorage.getItem('CCU_DRIVER_SESSION') || 'null');
         if (saved && saved.username) {
