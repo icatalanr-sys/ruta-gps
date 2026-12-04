@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#059669" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
   <title>CCU Ruta GPS — App Conductor</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -25,15 +27,18 @@
   <!-- PANTALLA 1: LOGIN DEL CONDUCTOR -->
   <main id="screen-login" class="flex-1 p-5 flex flex-col justify-center max-w-md mx-auto w-full space-y-4">
     <div class="bg-[#111827] border border-gray-800 rounded-2xl p-5 space-y-4 shadow-2xl">
-      <div class="text-center space-y-1">
-        <div class="text-3xl">🚛</div>
+      <div class="text-center space-y-2">
+        <img src="./icon-192.png" alt="CCU Ruta GPS" class="w-20 h-20 mx-auto rounded-2xl shadow-lg border border-emerald-500/40" />
         <h2 class="text-base font-extrabold text-white">Ingreso de Conductor CCU</h2>
         <p class="text-xs text-gray-400">Ingresa tu usuario y PIN asignados por Torre de Control para transmitir tu ubicación y recibir alertas de tu ruta.</p>
       </div>
 
+      <button id="btn-install-pwa" onclick="installPwaApp()" class="hidden w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl shadow text-xs flex items-center justify-center gap-2">
+        <span>📲 Instalar App en este Teléfono</span>
+      </button>
+
       <div class="space-y-2.5 text-xs font-mono">
-        <label class="block text-gray-400 text-[10px] uppercase">URL API Google Apps Script (Backend)</label>
-        <input id="cfg-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-gray-950 border border-gray-700 text-cyan-300 px-3 py-2 rounded-xl outline-none focus:border-emerald-500 text-[11px]" />
+        <input id="cfg-api-url" type="hidden" />
 
         <label class="block text-gray-400 text-[10px] uppercase pt-1">Usuario</label>
         <input id="login-user" type="text" placeholder="Ej: jperez" class="w-full bg-gray-950 border border-gray-700 text-white px-3 py-2.5 rounded-xl outline-none focus:border-emerald-500" />
@@ -115,6 +120,27 @@
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(function() {});
+    }
+
+    var deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      var btn = document.getElementById('btn-install-pwa');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function installPwaApp() {
+      if (!deferredInstallPrompt) {
+        return alert('Para instalar en iPhone/Android: abre el menú del navegador y toca "Agregar a pantalla de inicio / Instalar aplicación".');
+      }
+      deferredInstallPrompt.prompt();
+      var res = await deferredInstallPrompt.userChoice;
+      if (res && res.outcome === 'accepted') {
+        var btn = document.getElementById('btn-install-pwa');
+        if (btn) btn.classList.add('hidden');
+      }
+      deferredInstallPrompt = null;
     }
 
     function getApiUrl() {
