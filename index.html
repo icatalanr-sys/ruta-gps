@@ -9,6 +9,9 @@
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <title>CCU Ruta GPS — App Conductor</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>.map-dark .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);}</style>
 </head>
 <body class="bg-[#0a0f1d] text-gray-100 min-h-screen flex flex-col font-sans select-none">
 
@@ -95,6 +98,9 @@
       <div id="proximity-alert-text" class="text-xs text-white font-bold"></div>
     </div>
 
+    <!-- MENSAJES / INSTRUCCIONES DIRECTAS DE TORRE DE CONTROL -->
+    <div id="tower-messages-box" class="hidden space-y-2"></div>
+
     <!-- TARJETA PATENTE Y GPS EN VIVO -->
     <section class="bg-[#111827] border border-gray-800 rounded-2xl p-4 space-y-3 shadow-xl">
       <div class="flex items-center justify-between">
@@ -111,6 +117,17 @@
       <button id="btn-gps-toggle" onclick="toggleGpsTracking()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold py-3.5 rounded-xl shadow-lg transition flex items-center justify-center gap-2 text-sm">
         <span>📡 Activar Ubicación GPS en Vivo</span>
       </button>
+
+      <div class="grid grid-cols-2 gap-2 text-[10px] font-mono">
+        <label class="flex items-center justify-center gap-1.5 bg-gray-950 border border-gray-800 py-1.5 rounded-xl cursor-pointer">
+          <input id="chk-auto-voice" type="checkbox" class="accent-emerald-500" />
+          <span>🔊 Voz Automática (&lt;25km)</span>
+        </label>
+        <label class="flex items-center justify-center gap-1.5 bg-gray-950 border border-gray-800 py-1.5 rounded-xl cursor-pointer">
+          <input id="chk-wake-lock" type="checkbox" onchange="toggleWakeLock(this.checked)" class="accent-cyan-500" />
+          <span>🔆 Pantalla Activa</span>
+        </label>
+      </div>
 
       <div class="grid grid-cols-3 gap-2 text-center bg-gray-950 p-2.5 rounded-xl border border-gray-800 font-mono text-xs">
         <div><span class="text-[9px] text-gray-400 block">Velocidad</span><strong id="gps-speed" class="text-white">0 km/h</strong></div>
@@ -131,6 +148,15 @@
           <button onclick="setDriverMilestone('🏁 En Destino')" class="bg-gray-900 border border-gray-700 hover:border-cyan-400 py-2 rounded-xl">🏁 Destino</button>
         </div>
       </div>
+    </section>
+
+    <!-- MINI-MAPA DE RUTA EN VIVO -->
+    <section class="bg-[#111827] border border-gray-800 rounded-2xl p-3 space-y-2 shadow-xl">
+      <div class="flex items-center justify-between text-xs font-mono">
+        <span class="font-extrabold text-cyan-300">🗺️ TU POSICIÓN Y ALERTAS EN RUTA</span>
+        <button onclick="if(driverMiniMap && lastCoords.lat) driverMiniMap.flyTo([lastCoords.lat, lastCoords.lng], 12);" class="text-[10px] bg-gray-800 text-emerald-300 px-2 py-0.5 rounded">🎯 Centrar</button>
+      </div>
+      <div id="driver-mini-map" class="w-full h-52 rounded-xl overflow-hidden map-dark border border-gray-800"></div>
     </section>
 
     <!-- ALERTAS DE SU RUTA (DESDE CACHÉ TORRE DE CONTROL - 0 TOKENS) -->
@@ -163,7 +189,7 @@
   </main>
 
   <script>
-    var APP_LOCAL_VERSION = '1.2.0';
+    var APP_LOCAL_VERSION = '1.3.0';
     var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxiuSx1S2KrlVZ6XtKWPc8HR2VeF1GjBwOYCIPXNn-TZuNsKTPlnoyU1-HwpdKz2zVbzA/exec';
     var updatePendingVersion = null;
     var updateCountdownTimer = null;
@@ -245,6 +271,73 @@
     var latestRouteAlerts = [];
     var currentHitoText = '🛣️ En Ruta';
     var lastProximityMsg = '';
+    var lastSpokenMsg = '';
+    var driverMiniMap = null;
+    var driverMiniLayer = null;
+    var wakeLockSentinel = null;
+
+    async function toggleWakeLock(enable) {
+      try {
+        if (enable && 'wakeLock' in navigator) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+        } else if (wakeLockSentinel) {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (e) {}
+    }
+
+    function updateDriverMiniMap() {
+      if (typeof L === 'undefined') return;
+      var el = document.getElementById('driver-mini-map');
+      if (!el) return;
+      if (!driverMiniMap) {
+        driverMiniMap = L.map('driver-mini-map', { zoomControl: false }).setView([lastCoords.lat || -33.45, lastCoords.lng || -70.70], 10);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(driverMiniMap);
+        driverMiniLayer = L.layerGroup().addTo(driverMiniMap);
+      }
+      driverMiniMap.invalidateSize();
+      driverMiniLayer.clearLayers();
+      if (lastCoords.lat && lastCoords.lng) {
+        L.circleMarker([lastCoords.lat, lastCoords.lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#10b981', fillOpacity: 1 })
+          .bindTooltip('🚛 Tú (' + driverSession.patente + ')').addTo(driverMiniLayer);
+      }
+      latestRouteAlerts.forEach(function(a) {
+        var al = parseFloat(a.lat), ag = parseFloat(a.lng);
+        if (isNaN(al) || isNaN(ag)) return;
+        var crit = a.isAccident || a.isClosure || a.color === 'RED';
+        L.circleMarker([al, ag], { radius: 6, color: '#fff', weight: 1.5, fillColor: crit ? '#ef4444' : '#f59e0b', fillOpacity: 0.95 })
+          .bindPopup('<b>' + (a.categoryLabel || 'Alerta') + '</b><br/>' + (a.via || '') + '<br/>' + (a.rawDesc || a.desc || '')).addTo(driverMiniLayer);
+      });
+    }
+
+    function renderTowerMessages(msgs) {
+      var box = document.getElementById('tower-messages-box');
+      if (!box) return;
+      if (!msgs || !msgs.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = msgs.map(function(m) {
+        return '<div class="bg-indigo-950/90 border-2 border-indigo-400 rounded-2xl p-3 space-y-2 shadow-xl">' +
+          '<div class="flex justify-between items-center text-[10px] font-mono"><span class="font-extrabold text-indigo-200">📩 AVISO TORRE DE CONTROL</span><span class="text-gray-400">' + m.hora + '</span></div>' +
+          '<div class="text-xs font-bold text-white">' + m.texto + '</div>' +
+          '<div class="flex gap-2">' +
+            '<button onclick="ackTowerMessage(\'' + m.id + '\')" class="flex-1 bg-emerald-600 text-white font-bold py-1.5 rounded-xl text-[11px]">✔️ Confirmar Lectura</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    async function ackTowerMessage(msgId) {
+      if (!driverSession) return;
+      try {
+        await callApi('ack_msg', { patente: driverSession.patente, msgId: msgId });
+        fetchDriverAlerts();
+      } catch (e) {}
+    }
 
     function calcDistKm(lat1, lon1, lat2, lon2) {
       var R = 6371, toR = Math.PI / 180;
@@ -271,6 +364,11 @@
         lastProximityMsg = (nearest.categoryLabel || 'Alerta') + ' a ' + minDist.toFixed(1) + ' km en ' + (nearest.via || driverSession.ruta) + ': ' + (nearest.rawDesc || nearest.desc || '');
         txtEl.innerText = lastProximityMsg;
         banner.classList.remove('hidden');
+        var autoVoice = document.getElementById('chk-auto-voice');
+        if (autoVoice && autoVoice.checked && lastSpokenMsg !== lastProximityMsg) {
+          lastSpokenMsg = lastProximityMsg;
+          speakProximityAlert();
+        }
       } else {
         banner.classList.add('hidden');
       }
@@ -447,10 +545,12 @@
       if (!driverSession) return;
       var listEl = document.getElementById('driver-alerts-list');
       try {
-        var r = await callApi('feed', { ruta: driverSession.ruta });
+        var r = await callApi('feed', { ruta: driverSession.ruta, patente: driverSession.patente });
         var alerts = (r && r.alerts) ? r.alerts : [];
         latestRouteAlerts = alerts;
+        renderTowerMessages((r && r.towerMessages) ? r.towerMessages : []);
         evaluateProximityAlerts();
+        updateDriverMiniMap();
         if (alerts.length === 0) {
           listEl.innerHTML = '<div class="bg-emerald-950/30 border border-emerald-500/30 rounded-xl p-3 text-emerald-300 text-center">🟢 ' + driverSession.ruta + ' sin incidentes activos (' + (r.serverTime || '') + ').</div>';
           return;
