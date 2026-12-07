@@ -1,8 +1,19 @@
 {
-  "version": "1.2.0",
-  "build": 120,
-  "date": "04-12-2026",
+  "version": "1.3.0",
+  "build": 130,
+  "date": "07-12-2026",
   "changelog": [
+    {
+      "version": "1.3.0",
+      "date": "07-12-2026",
+      "title": "Mini-Mapa en Vivo, Mensajes de Torre y Voz Automática",
+      "changes": [
+        "🗺️ Mini-mapa interactivo dentro de la app con tu posición GPS y alertas en ruta.",
+        "📩 Recepción de avisos e instrucciones directas desde Torre de Control con confirmación de lectura.",
+        "🔊 Switch de Voz Automática al acercarse a menos de 25 km de un accidente.",
+        "🔆 Opción para mantener la pantalla activa durante la conducción."
+      ]
+    },
     {
       "version": "1.2.0",
       "date": "04-12-2026",
